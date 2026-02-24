@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Rebar Truck Scanner — {{ site }}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f1923; color: #e0e6ed; }
+
+    header {
+      background: #1a2a3a;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #2e4057;
+    }
+    header h1 { font-size: 1.3rem; color: #4fc3f7; }
+    header .meta { font-size: 0.8rem; color: #90a4ae; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 16px;
+      padding: 16px;
+      height: calc(100vh - 62px);
+    }
+
+    .camera-panel {
+      background: #1a2a3a;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .camera-panel img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .card {
+      background: #1a2a3a;
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .card h2 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #4fc3f7;
+      margin-bottom: 12px;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .stat {
+      background: #0f1923;
+      border-radius: 6px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat .value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #4fc3f7;
+    }
+    .stat .label {
+      font-size: 0.7rem;
+      color: #90a4ae;
+      margin-top: 2px;
+    }
+    .stat.ok .value  { color: #66bb6a; }
+    .stat.bad .value { color: #ef5350; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge.pass { background: #1b5e20; color: #a5d6a7; }
+    .badge.fail { background: #b71c1c; color: #ffcdd2; }
+
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      padding: 5px 0;
+      border-bottom: 1px solid #2e4057;
+    }
+    .detail-row:last-child { border-bottom: none; }
+    .detail-row .key { color: #90a4ae; }
+    .detail-row .val { font-weight: 600; }
+
+    #scan-btn {
+      width: 100%;
+      padding: 12px;
+      background: #0288d1;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+    #scan-btn:hover { background: #0277bd; }
+    #scan-btn:disabled { background: #37474f; cursor: not-allowed; }
+
+    .plate-input {
+      width: 100%;
+      padding: 8px 12px;
+      background: #0f1923;
+      border: 1px solid #2e4057;
+      border-radius: 6px;
+      color: #e0e6ed;
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+    }
+
+    .history-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.75rem;
+    }
+    .history-table th {
+      background: #2e4057;
+      padding: 6px 8px;
+      text-align: left;
+    }
+    .history-table td {
+      padding: 5px 8px;
+      border-bottom: 1px solid #1a2a3a;
+    }
+    .history-table tr:hover td { background: #1a2a3a; }
+
+    .status-bar {
+      background: #0d1b2a;
+      padding: 6px 24px;
+      font-size: 0.75rem;
+      color: #78909c;
+      display: flex;
+      gap: 20px;
+    }
+    #ws-status { color: #66bb6a; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Rebar Truck Scanner</h1>
+  <div class="meta">
+    {{ site }} &nbsp;|&nbsp; Checkpoint: {{ checkpoint }}
+    &nbsp;|&nbsp; <span id="clock"></span>
+  </div>
+</header>
+
+<div class="grid">
+  <!-- Left: Camera feed -->
+  <div class="camera-panel">
+    <img id="cam" src="/video_feed" alt="Live camera feed"/>
+  </div>
+
+  <!-- Right: Controls + stats -->
+  <div class="side-panel">
+
+    <!-- Trigger scan -->
+    <div class="card">
+      <h2>Scan Controls</h2>
+      <input class="plate-input" id="plate" type="text"
+             placeholder="Truck plate number (optional)"/>
+      <button id="scan-btn" onclick="triggerScan()">&#9654;  Trigger Scan</button>
+    </div>
+
+    <!-- Live stats -->
+    <div class="card">
+      <h2>Last Scan Result</h2>
+      <div class="stat-grid">
+        <div class="stat" id="s-count">
+          <div class="value" id="val-count">—</div>
+          <div class="label">Rebar Count</div>
+        </div>
+        <div class="stat" id="s-mat">
+          <div class="value" id="val-mat">—</div>
+          <div class="label">Material</div>
+        </div>
+        <div class="stat" id="s-dia">
+          <div class="value" id="val-dia">—</div>
+          <div class="label">Dia (mm)</div>
+        </div>
+        <div class="stat" id="s-angle">
+          <div class="value" id="val-angle">—</div>
+          <div class="label">Angle °</div>
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <div class="detail-row">
+          <span class="key">Surface</span>
+          <span class="val" id="d-surface">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="key">Orientation</span>
+          <span class="val" id="d-orient">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="key">Aligned</span>
+          <span class="val" id="d-aligned">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="key">Status</span>
+          <span class="val" id="d-status">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="key">Time (ms)</span>
+          <span class="val" id="d-ms">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="card">
+      <h2>Session Summary</h2>
+      <div class="stat-grid">
+        <div class="stat">
+          <div class="value" id="sum-total">0</div>
+          <div class="label">Total Scans</div>
+        </div>
+        <div class="stat ok">
+          <div class="value" id="sum-ok">0</div>
+          <div class="label">Passed</div>
+        </div>
+        <div class="stat bad">
+          <div class="value" id="sum-fail">0</div>
+          <div class="label">Failed</div>
+        </div>
+        <div class="stat">
+          <div class="value" id="sum-bars">0</div>
+          <div class="label">Total Bars</div>
+        </div>
+      </div>
+      <div style="margin-top:10px; display:flex; gap:8px">
+        <button onclick="exportExcel()" style="flex:1;padding:8px;background:#2e4057;color:#e0e6ed;border:none;border-radius:5px;cursor:pointer">Export Excel</button>
+        <button onclick="exportPdf()" style="flex:1;padding:8px;background:#2e4057;color:#e0e6ed;border:none;border-radius:5px;cursor:pointer">Export PDF</button>
+      </div>
+    </div>
+
+    <!-- History table -->
+    <div class="card">
+      <h2>Recent Scans</h2>
+      <div style="overflow-x:auto">
+        <table class="history-table">
+          <thead>
+            <tr><th>ID</th><th>Plate</th><th>Count</th><th>Material</th><th>OK</th></tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="status-bar">
+  <span>WebSocket: <span id="ws-status">connecting…</span></span>
+  <span id="last-msg"></span>
+</div>
+
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+  const socket = io();
+
+  socket.on("connect", () => {
+    document.getElementById("ws-status").textContent = "connected";
+  });
+  socket.on("disconnect", () => {
+    document.getElementById("ws-status").textContent = "disconnected";
+    document.getElementById("ws-status").style.color = "#ef5350";
+  });
+  socket.on("scan_result", updateUI);
+
+  function updateUI(d) {
+    document.getElementById("val-count").textContent = d.rebar_count;
+    document.getElementById("val-mat").textContent = d.material_type.replace("_"," ");
+    document.getElementById("val-dia").textContent = d.estimated_diameter_mm ?? "?";
+    document.getElementById("val-angle").textContent = d.dominant_angle_deg?.toFixed(1) ?? "?";
+    document.getElementById("d-surface").textContent = d.surface_condition;
+    document.getElementById("d-orient").textContent = d.orientation;
+    document.getElementById("d-aligned").textContent = d.is_aligned ? "Yes ✓" : "No ✗";
+    document.getElementById("d-ms").textContent = d.processing_ms;
+    const statusEl = document.getElementById("d-status");
+    if (d.is_expected_material) {
+      statusEl.innerHTML = '<span class="badge pass">PASS</span>';
+    } else {
+      statusEl.innerHTML = '<span class="badge fail">FAIL</span>';
+    }
+    document.getElementById("last-msg").textContent =
+      `Last scan: ${d.scan_id} at ${d.timestamp}`;
+    refreshSummary();
+    refreshHistory();
+  }
+
+  async function triggerScan() {
+    const btn = document.getElementById("scan-btn");
+    const plate = document.getElementById("plate").value || "UNKNOWN";
+    btn.disabled = true;
+    btn.textContent = "Scanning…";
+    try {
+      const r = await fetch("/api/scan", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({truck_plate: plate}),
+      });
+      const d = await r.json();
+      updateUI(d);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "▶  Trigger Scan";
+    }
+  }
+
+  async function refreshSummary() {
+    const r = await fetch("/api/summary");
+    const d = await r.json();
+    document.getElementById("sum-total").textContent = d.total_scans ?? 0;
+    document.getElementById("sum-ok").textContent = d.passed ?? 0;
+    document.getElementById("sum-fail").textContent = d.failed ?? 0;
+    document.getElementById("sum-bars").textContent = d.total_rebar_counted ?? 0;
+  }
+
+  async function refreshHistory() {
+    const r = await fetch("/api/history");
+    const rows = await r.json();
+    const tbody = document.getElementById("history-body");
+    tbody.innerHTML = rows.slice().reverse().slice(0, 15).map(r => `
+      <tr>
+        <td>${r.scan_id.slice(-6)}</td>
+        <td>${r.truck_plate}</td>
+        <td>${r.rebar_count}</td>
+        <td>${r.material_type.replace("_"," ")}</td>
+        <td>${r.is_expected_material ? "✓" : "✗"}</td>
+      </tr>`).join("");
+  }
+
+  async function exportExcel() {
+    await fetch("/api/export/excel", {method:"POST"});
+    alert("Excel report saved to outputs/reports/");
+  }
+  async function exportPdf() {
+    await fetch("/api/export/pdf", {method:"POST"});
+    alert("PDF report saved to outputs/reports/");
+  }
+
+  // Clock
+  setInterval(() => {
+    document.getElementById("clock").textContent =
+      new Date().toLocaleTimeString();
+  }, 1000);
+
+  refreshSummary();
+  refreshHistory();
+</script>
+</body>
+</html>

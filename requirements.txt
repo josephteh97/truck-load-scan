@@ -1,0 +1,43 @@
+# ── Core Computer Vision ──────────────────────────────────────────
+opencv-python>=4.9.0
+opencv-contrib-python>=4.9.0      # for extra algorithms (SIFT, HOG, etc.)
+numpy>=1.26.0
+Pillow>=10.3.0
+
+# ── AI / Detection ────────────────────────────────────────────────
+ultralytics>=8.2.0                # YOLOv8/YOLOv9/YOLOv11 (pip install ultralytics)
+torch>=2.2.0
+torchvision>=0.17.0
+
+# ── Image analysis helpers ────────────────────────────────────────
+scikit-image>=0.23.0              # Hough transform, morphology
+scipy>=1.13.0                     # Spatial, signal processing
+imutils>=0.5.4                    # OpenCV convenience utilities
+
+# ── Web dashboard ─────────────────────────────────────────────────
+Flask>=3.0.0
+Flask-SocketIO>=5.3.6             # Live camera stream via websocket
+eventlet>=0.36.0
+
+# ── Data / reporting ──────────────────────────────────────────────
+pandas>=2.2.0
+openpyxl>=3.1.0                   # Excel reports
+reportlab>=4.2.0                  # PDF reports
+matplotlib>=3.9.0
+
+# ── Config / CLI ──────────────────────────────────────────────────
+pydantic>=2.7.0                   # Config validation
+python-dotenv>=1.0.0
+click>=8.1.0                      # CLI entry-points
+rich>=13.7.0                      # Pretty terminal output
+tqdm>=4.66.0
+
+# ── Camera / hardware ────────────────────────────────────────────
+pyserial>=3.5                     # Serial trigger (optional loop detector)
+# Uncomment if using RTSP IP cameras:
+# av>=12.0.0
+
+# ── Utilities ────────────────────────────────────────────────────
+loguru>=0.7.2
+requests>=2.31.0
+python-dateutil>=2.9.0
